@@ -575,6 +575,70 @@ export function drawWolf(ctx, x, y, dir, speed, time, sun) {
   poly(ctx, [[x + dir * 46, bodyY + 4], [x + dir * 50, bodyY + 4], [x + dir * 48, bodyY + 10]], '#ffffff', false);
 }
 
+/** Nyxmaw, the Star-Eater: a wolf the size of a cart, pelt full of stars. */
+export function drawBoss(ctx, boss, x, y, time, sun) {
+  const dir = boss.dir, speed = boss.speed;
+  shadow(ctx, x, y, 62, 15, sun);
+  const run = speed > 20 ? Math.sin(time * 11) : 0;
+  const crouch = boss.phase === 'telegraph' ? 10 : 0;
+  const bodyY = y - 58 - Math.abs(run) * 5 + crouch;
+  const flash = boss.hurtFlash > 0.4;
+  const fur = flash ? '#a06a80' : '#454a5e', dark = flash ? '#7d5266' : '#2e3242';
+  ctx.strokeStyle = dark; ctx.lineWidth = 11; ctx.lineCap = 'round';
+  for (const [lx, ph] of [[-38, 0], [-20, 0.8], [32, 3.2], [48, 4.0]]) {
+    const swing = speed > 20 ? Math.sin(time * 11 + ph) * 24 : 0;
+    ctx.beginPath(); ctx.moveTo(x + dir * lx, bodyY + 16);
+    ctx.lineTo(x + dir * (lx + swing * 0.6), y); ctx.stroke();
+  }
+  ctx.strokeStyle = dark; ctx.lineWidth = 10;
+  ctx.beginPath(); ctx.moveTo(x - dir * 62, bodyY - 8);
+  ctx.quadraticCurveTo(x - dir * 96, bodyY + 4, x - dir * 92, bodyY + 34); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(x, bodyY, 68, 30, 0, 0, 6.29);
+  ctx.fillStyle = fur; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+  // The stolen stars, glittering in its pelt.
+  for (let i = 0; i < 16; i++) {
+    const sx = x + ((i * 47) % 110) - 55, sy = bodyY + ((i * 29) % 36) - 18;
+    const tw = 0.45 + 0.55 * Math.abs(Math.sin(time * 3 + i * 1.7));
+    ctx.globalAlpha = tw;
+    circle(ctx, sx, sy, 2.6, '#ffd166', false);
+  }
+  ctx.globalAlpha = 1;
+  // Mane spikes and the great head.
+  for (let i = 0; i < 5; i++)
+    poly(ctx, [[x + dir * (18 + i * 12), bodyY - 24], [x + dir * (26 + i * 12), bodyY - 48 - (i % 2) * 8],
+      [x + dir * (36 + i * 12), bodyY - 22]], dark);
+  poly(ctx, [[x + dir * 52, bodyY - 24], [x + dir * 108, bodyY - 8], [x + dir * 104, bodyY + 12],
+    [x + dir * 56, bodyY + 16]], fur);
+  poly(ctx, [[x + dir * 56, bodyY - 24], [x + dir * 64, bodyY - 50], [x + dir * 76, bodyY - 24]], dark);
+  poly(ctx, [[x + dir * 74, bodyY - 26], [x + dir * 84, bodyY - 48], [x + dir * 92, bodyY - 22]], dark);
+  const eyeGlow = boss.phase === 'telegraph' ? 5.5 : 4;
+  drawGlow(ctx, x + dir * 82, bodyY - 12, boss.phase === 'telegraph' ? 30 : 16, 0.8);
+  circle(ctx, x + dir * 82, bodyY - 12, eyeGlow, '#ff5964', false);
+  ctx.fillStyle = '#fff';
+  for (const tx of [88, 97])
+    poly(ctx, [[x + dir * tx, bodyY + 8], [x + dir * (tx + 7), bodyY + 8], [x + dir * (tx + 3), bodyY + 20]], '#ffffff', false);
+  if (boss.phase === 'telegraph') {
+    ctx.strokeStyle = 'rgba(255,89,100,0.65)'; ctx.lineWidth = 3; ctx.setLineDash([8, 8]);
+    ctx.beginPath(); ctx.moveTo(x + dir * 110, bodyY + 6);
+    ctx.lineTo(x + (boss.lungeDx || dir) * 330, y + (boss.lungeDy || 0) * 330); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+/** A Lost Atlas Page: a glowing parchment leaf pinned by starlight. */
+export function drawAtlasPage(ctx, x, y, time, id) {
+  const bob = Math.sin(time * 2.6 + id) * 5;
+  drawGlow(ctx, x, y - 22 + bob, 34, 0.7);
+  ctx.save(); ctx.translate(x, y - 22 + bob); ctx.rotate(Math.sin(time * 1.8 + id) * 0.16);
+  box(ctx, -13, -17, 26, 34, '#f3e5c3');
+  ctx.strokeStyle = '#8a6b48'; ctx.lineWidth = 2; ctx.strokeRect(-13, -17, 26, 34);
+  ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+  ctx.beginPath(); ctx.moveTo(-8, 10); ctx.quadraticCurveTo(0, -6, 8, -11); ctx.stroke();
+  ctx.setLineDash([]);
+  circle(ctx, 8, -11, 3, '#e63946', false);
+  ctx.restore();
+}
+
 /** Star-shard pickup: a spinning gold star with a soft halo. */
 export function drawShard(ctx, x, y, time, phase) {
   const bob = Math.sin(time * 3 + phase) * 4;

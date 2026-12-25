@@ -2,12 +2,13 @@
 // Solmere is one continuous 5200x3800 world: walk it, ride Bramble, sail
 // the Mirror lake, glide from the peaks, and relight the nine road-shrines.
 
-import { WORLD, LANDMARKS, PEOPLE, QUESTS, TUNING } from './config.js';
+import { WORLD, LANDMARKS, PEOPLE, QUESTS, TUNING, BOSS } from './config.js';
+import { createBoss, createAtlasPages, bladeTier, updateBoss, hitBoss, collectAtlasPages } from './boss.js';
 import { scatterScenery, scatterShards, roadLamps, biomeAt, isWater, roadDistance, elevationAt, collide } from './world.js';
 import { buildTerrain, drawTerrain, drawRoute, drawShrineLight, routePath } from './render-terrain.js';
 import {
   drawSceneryItem, drawPeak, drawLandmark, drawPerson, drawHorse, drawBoat,
-  drawGlider, drawWolf, drawShard, drawLamp, drawLabel, drawObjectiveBeacon,
+  drawGlider, drawWolf, drawBoss, drawAtlasPage, drawShard, drawLamp, drawLabel, drawObjectiveBeacon,
 } from './render-entities.js';
 import { drawHud, drawFullMap, drawTitle, drawHelp, drawAtmosphere } from './hud.js';
 import { currentObjective, nearestInteraction, repairShrine, talkToPerson, sideQuestTalk, pickupSideItem } from './quests.js';
@@ -46,6 +47,12 @@ const state = {
   horse: { x: 1010, y: 2680, dir: 1, coming: false },
   boat: { x: 2280, y: 1980, dir: 1 },
   wolves: [],
+  boss: createBoss(),
+  pages: createAtlasPages(),
+  pagesFound: 0,
+  maxHearts: 5,
+  bladeName: 'Road Blade',
+  bossDefeated: false,
   shardsList: scatterShards(),
   shards: 0,
   hearts: 5,
@@ -92,7 +99,9 @@ function saveGame() {
   try {
     localStorage.setItem('wayfarers-atlas-save', JSON.stringify({
       questIndex: state.questIndex, repaired: state.repaired, shards: state.shards,
-      hearts: state.hearts, unlocks: state.unlocks, sideDone: state.sideDone,
+      hearts: state.hearts, maxHearts: state.maxHearts, unlocks: state.unlocks, sideDone: state.sideDone,
+      pagesFound: state.pagesFound, bossDefeated: state.bossDefeated,
+      pagesTaken: state.pages.map((pg) => pg.taken ? 1 : 0).join(''),
       x: state.player.x, y: state.player.y,
       taken: state.shardsList.map((s) => s.taken ? 1 : 0).join(''),
     }));
@@ -109,6 +118,11 @@ function loadGame() {
     state.repaired = save.repaired || {};
     state.shards = save.shards || 0;
     state.hearts = save.hearts || 5;
+    state.maxHearts = save.maxHearts || 5;
+    state.pagesFound = save.pagesFound || 0;
+    state.bossDefeated = !!save.bossDefeated;
+    if (state.bossDefeated) { state.boss.defeated = true; state.boss.hp = 0; }
+    if (save.pagesTaken) state.pages.forEach((pg, i) => { pg.taken = save.pagesTaken[i] === '1'; });
     state.unlocks = save.unlocks || state.unlocks;
     state.sideDone = save.sideDone || {};
     if (save.x) { state.player.x = save.x; state.player.y = save.y; }
@@ -341,7 +355,7 @@ function updateWolves(dt) {
 function faint() {
   const p = state.player;
   p.x = 900; p.y = 2760; p.mode = 'walk'; p.altitude = 0;
-  state.hearts = 5;
+  state.hearts = state.maxHearts;
   state.shards = Math.max(0, state.shards - 5);
   state.wolves = [];
   banner('You wake in Meadowfast, purse lighter', 3.6);
@@ -354,12 +368,33 @@ function swingSword() {
   p.swing = 1;
   sfx.swing();
   const aim = Math.atan2(input.mouse.y - view.h / 2, input.mouse.x - view.w / 2);
+  const reach = bladeTier(state).reach;
+  const bossDist = Math.hypot(state.boss.x - p.x, state.boss.y - p.y);
+  const bossAng = Math.atan2(state.boss.y - p.y, state.boss.x - p.x);
+  let bossDiff = Math.abs(bossAng - aim);
+  if (bossDiff > Math.PI) bossDiff = Math.PI * 2 - bossDiff;
+  if (bossDist < reach + 46 && bossDiff < 1.35) {
+    const result = hitBoss(state);
+    if (result) {
+      sfx.wolfHit();
+      burst(state.boss.x, state.boss.y - 60, result.defeated ? '#ffd166' : '#ff8fab',
+        result.defeated ? 90 : 22, result.defeated ? 340 : 170);
+      if (result.defeated) {
+        state.bossDefeated = true;
+        state.fireworks = true;
+        banner(BOSS.victory, 5);
+        sfx.finale(); saveGame();
+      } else {
+        banner(`Nyxmaw ${result.damage === 2 ? 'reels' : 'snarls'} — ${result.hp} HP left`, 1.8);
+      }
+    }
+  }
   for (const w of state.wolves) {
     const d = Math.hypot(w.x - p.x, w.y - p.y);
     const ang = Math.atan2(w.y - p.y, w.x - p.x);
     let diff = Math.abs(ang - aim);
     if (diff > Math.PI) diff = Math.PI * 2 - diff;
-    if (d < 118 && diff < 1.25 && w.flee <= 0) {
+    if (d < reach && diff < 1.25 && w.flee <= 0) {
       w.flee = 4;
       sfx.wolfHit();
       burst(w.x, w.y - 24, '#ffd166', 16, 140);
@@ -407,7 +442,7 @@ function doInteraction() {
     banner(result.banner, 4.4);
     if (result.finale) { sfx.finale(); state.fireworks = true; }
     else if (result.advanced) setTimeout(() => sfx.quest(), 500);
-    state.hearts = Math.min(5, state.hearts + 2);
+    state.hearts = Math.min(state.maxHearts, state.hearts + 2);
     state.routeDirty = true;
     saveGame();
   } else if (it.kind === 'pickup') {
@@ -523,6 +558,28 @@ function update(dt) {
       updateHorseWhistle(dt);
       updateWolves(dt);
       updateShards();
+      const pageHit = collectAtlasPages(state);
+      if (pageHit) {
+        sfx.shard();
+        burst(pageHit.page.x, pageHit.page.y - 24, '#f3e5c3', 24, 150);
+        banner(pageHit.milestone
+          ? `Atlas Page ${pageHit.found}/${pageHit.total} — the road mends a heart`
+          : `Lost Atlas Page ${pageHit.found}/${pageHit.total}`, 2.8);
+        saveGame();
+      }
+      const bossEvents = updateBoss(state, dt, {
+        knockback: (kx, ky) => tryMove(state.player.x + kx * 170, state.player.y + ky * 170),
+        faint,
+      });
+      if (bossEvents.woke) { sfx.wolfHit(); banner(BOSS.intro, 4); }
+      if (bossEvents.summoned) banner('Nyxmaw calls the gloam pack!', 3);
+      if (bossEvents.hitPlayer) {
+        sfx.hurt();
+        burst(state.player.x, state.player.y - 34, '#e63946', 26, 190);
+        banner(bossEvents.hitPlayer.stolen
+          ? `Nyxmaw devoured ${bossEvents.hitPlayer.stolen} star-shards!`
+          : 'Nyxmaw’s jaws snap shut!', 2.8);
+      }
     }
     const it = nearestInteraction(state);
     state.prompt = state.dialog ? null : it ? it.prompt : null;
@@ -530,6 +587,7 @@ function update(dt) {
     if (saveTimer <= 0) { saveTimer = 9; saveGame(); }
   }
   sunState();
+  state.bladeName = bladeTier(state).name;
   updateObjectiveAndRoute(dt);
   updateWeather(dt);
   updateSparks(dt);
@@ -562,6 +620,10 @@ function drawWorld(sun) {
   for (const shard of state.shardsList) {
     if (!shard.taken && inView(shard.x, shard.y, 80))
       drawShard(ctx, shard.x - cam.x, shard.y - cam.y, elapsed, shard.phase);
+  }
+  for (const page of state.pages) {
+    if (!page.taken && inView(page.x, page.y, 90))
+      drawAtlasPage(ctx, page.x - cam.x, page.y - cam.y, elapsed, page.id);
   }
   for (const item of state.sideItems) {
     if (!item.taken && inView(item.x, item.y, 100)) {
@@ -600,6 +662,12 @@ function drawWorld(sun) {
   for (const w of state.wolves)
     if (inView(w.x, w.y, 160))
       drawables.push({ y: w.y, draw: () => drawWolf(ctx, w.x - cam.x, w.y - cam.y, w.dir, w.speed, elapsed, sun) });
+  if (!state.boss.defeated && inView(state.boss.x, state.boss.y, 320))
+    drawables.push({ y: state.boss.y, draw: () => {
+      drawBoss(ctx, state.boss, state.boss.x - cam.x, state.boss.y - cam.y, elapsed, sun);
+      if (state.boss.awake)
+        drawLabel(ctx, state.boss.x - cam.x, state.boss.y - cam.y - 150, BOSS.name, '#ff5964');
+    } });
 
   const p = state.player;
   drawables.push({ y: p.y + (p.mode === 'glide' ? 400 : 2), draw: () => {
@@ -617,7 +685,7 @@ function drawWorld(sun) {
       const aim = Math.atan2(input.mouse.y - view.h / 2, input.mouse.x - view.w / 2);
       const swingA = p.swing > 0 ? aim - 1.5 + (1 - p.swing) * 2.6 : (p.dir > 0 ? 0.7 : Math.PI - 0.7);
       const hx = x + p.dir * 15, hy = y - 34;
-      ctx.strokeStyle = '#dfe6ee'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      ctx.strokeStyle = bladeTier(state).color; ctx.lineWidth = 5; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(hx, hy);
       ctx.lineTo(hx + Math.cos(swingA) * 42, hy + Math.sin(swingA) * 42); ctx.stroke();
       ctx.strokeStyle = '#7a5636'; ctx.lineWidth = 6;

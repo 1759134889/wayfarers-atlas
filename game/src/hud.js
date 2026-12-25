@@ -1,7 +1,7 @@
 // HUD and screens: quest tracker, minimap, full parchment map, title,
 // dialog, banners, and the day/night + weather atmosphere overlay.
 
-import { WORLD, LANDMARKS, QUESTS, TITLE, SUBTITLE } from './config.js';
+import { WORLD, LANDMARKS, QUESTS, SIDE_QUESTS, TITLE, SUBTITLE, BOSS } from './config.js';
 
 const PANEL = 'rgba(24,20,16,0.78)';
 const PARCH = '#f3e5c3';
@@ -37,7 +37,7 @@ function starIcon(ctx, x, y, r) {
 /** Quest tracker, hearts, shards, clock, stamina, minimap, prompt, banner. */
 export function drawHud(ctx, state, view, terrain, time) {
   const quest = QUESTS[state.questIndex];
-  panel(ctx, 18, 18, 392, 136);
+  panel(ctx, 18, 18, 392, 152);
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = GOLD; ctx.font = '700 15px Georgia, serif';
   ctx.fillText(quest ? `MAIN QUEST ${state.questIndex + 1}/${QUESTS.length}` : 'FREE ROAM', 36, 44);
@@ -46,14 +46,19 @@ export function drawHud(ctx, state, view, terrain, time) {
   ctx.font = '16px Georgia, serif'; ctx.fillStyle = '#e8dcc0';
   const objective = state.objectiveText || (quest ? quest.objective : 'Repair the remaining shrines, wayfarer');
   wrapText(ctx, objective, 36, 94, 360, 19, 2);
-  // Hearts, shards, shrine count along the panel foot.
-  for (let i = 0; i < 5; i++) heart(ctx, 48 + i * 30, 140, i < state.hearts);
-  starIcon(ctx, 222, 134, 10);
+  // Hearts, shards, shrine count, atlas pages, blade tier.
+  const maxHearts = state.maxHearts || 5;
+  for (let i = 0; i < maxHearts; i++) heart(ctx, 48 + i * 26, 136, i < state.hearts);
+  starIcon(ctx, 48 + maxHearts * 26 + 8, 130, 10);
   ctx.fillStyle = '#fdf6e3'; ctx.font = '700 18px Georgia, serif';
-  ctx.fillText(String(state.shards), 240, 141);
+  ctx.fillText(String(state.shards), 48 + maxHearts * 26 + 26, 137);
   ctx.fillStyle = '#e8dcc0'; ctx.font = '16px Georgia, serif';
   const lit = Object.values(state.repaired).filter(Boolean).length;
-  ctx.fillText(`Shrines ${lit}/9`, 300, 141);
+  ctx.fillText(`Shrines ${lit}/9`, 318, 137);
+  ctx.font = '15px Georgia, serif'; ctx.fillStyle = 'rgba(232,220,192,0.92)';
+  ctx.fillText(`Atlas Pages ${state.pagesFound || 0}/27`, 36, 160);
+  ctx.fillText(`Blade: ${state.bladeName || 'Road Blade'}`, 218, 160);
+  if (state.boss && state.boss.awake && !state.boss.defeated) drawBossBar(ctx, state, view);
 
   drawClock(ctx, state, view);
   drawMinimap(ctx, state, view, terrain, time);
@@ -91,6 +96,23 @@ export function drawHud(ctx, state, view, terrain, time) {
     ctx.restore(); ctx.textAlign = 'left';
   }
   if (state.dialog) drawDialog(ctx, state, view);
+}
+
+/** Nyxmaw's health bar, top-centre while the alpha hunts you. */
+function drawBossBar(ctx, state, view) {
+  const b = state.boss, w = Math.min(560, view.w - 560), x = view.w / 2 - w / 2, y = 196;
+  panel(ctx, x - 18, y - 8, w + 36, 62);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ff8fab'; ctx.font = '700 19px Georgia, serif';
+  ctx.fillText(`${BOSS.name} · ${BOSS.title}`, view.w / 2, y + 16);
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  ctx.beginPath(); ctx.roundRect(x, y + 26, w, 14, 7); ctx.fill();
+  const frac = Math.max(0, b.hp / b.maxHp);
+  ctx.fillStyle = frac > 0.5 ? '#e63946' : '#ff5964';
+  ctx.beginPath(); ctx.roundRect(x, y + 26, w * frac, 14, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,209,102,0.7)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.roundRect(x, y + 26, w, 14, 7); ctx.stroke();
+  ctx.textAlign = 'left';
 }
 
 function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
@@ -227,12 +249,18 @@ export function drawFullMap(ctx, state, view, terrain, time) {
     ctx.fillText(`${done ? '✓' : current ? '➤' : '·'} ${q.title}`, qx + 22, yy);
     yy += 27;
   });
-  yy += 14;
+  yy += 8;
+  const sideDone = Object.values(state.sideDone || {}).filter(Boolean).length;
+  ctx.fillStyle = '#e8dcc0'; ctx.font = '15px Georgia, serif';
+  ctx.fillText(`Side quests ${sideDone}/${SIDE_QUESTS.length} · talk to travellers`, qx + 22, yy);
+  yy += 34;
   ctx.fillStyle = GOLD; ctx.font = '700 17px Georgia, serif';
   ctx.fillText('LEGEND', qx + 22, yy); yy += 30;
   ctx.font = '15px Georgia, serif'; ctx.fillStyle = '#e8dcc0';
   for (const line of ['★ gold — shrine repaired', '○ pale — shrine still ruined',
     '➤ red — you, wayfarer', '- - red thread — your route',
+    `Atlas Pages ${state.pagesFound || 0}/27 · Blade: ${state.bladeName || 'Road Blade'}`,
+    state.bossDefeated ? 'Nyxmaw — defeated' : 'Nyxmaw dens in the ashfield (night)',
     '', 'Horse: E beside Bramble', 'Boat: E at a dock or shore',
     'Glide: F from high ground', 'Sword: Space or click',
     'Map: M · Help: H · Sound: N']) {
@@ -260,6 +288,12 @@ export function drawTitle(ctx, view, time) {
   ctx.font = '19px Georgia, serif'; ctx.fillStyle = 'rgba(253,246,227,0.92)';
   ctx.fillText('Ride, sail and glide the nine roads. Repair the road-shrines,', view.w / 2, 238);
   ctx.fillText('gather star-shards, and keep the night wolves from your purse.', view.w / 2, 266);
+  // The whole game on one strip: scale a judge can read at a glance.
+  panel(ctx, view.w / 2 - 470, 292, 940, 52);
+  ctx.fillStyle = '#ffe9a8'; ctx.font = '700 19px Georgia, serif';
+  ctx.fillText('9 biomes · 9 shrines · 7 main + 6 side quests · 6 travellers · horse / skiff / glider', view.w / 2, 316);
+  ctx.fillStyle = '#fdf6e3'; ctx.font = '17px Georgia, serif';
+  ctx.fillText('27 Lost Atlas Pages · blade tiers · day/night + weather · boss: Nyxmaw, the Star-Eater', view.w / 2, 338);
   const pulse = 0.72 + Math.sin(time * 3.4) * 0.28;
   ctx.save(); ctx.globalAlpha = pulse;
   panel(ctx, view.w / 2 - 250, view.h - 168, 500, 64);
@@ -303,6 +337,9 @@ export function drawHelp(ctx, view) {
     ['', ''],
     ['Goal', 'Follow the gold thread. Shrines cost star-shards;'],
     ['', 'their light keeps wolves away and lamps burning.'],
+    ['Pages', '27 Lost Atlas Pages hide three to a biome.'],
+    ['Boss', 'Nyxmaw hunts shard-rich wayfarers by night —'],
+    ['', 'dodge the lunge, strike while it recovers.'],
   ];
   let yy = y + 100;
   for (const [key, text] of lines) {

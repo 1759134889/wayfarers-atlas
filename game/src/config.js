@@ -133,6 +133,49 @@ export const SIDE_QUESTS = [
     offer: 'Carry this map case to Captain Idra at Tidegate before the storm wipes the trail.',
     deliver: 'idra', reward: 16,
     done: 'Sealed and dry. Pell\u2019s last chart is safe with me.' },
+  { id: 'fleet', giver: 'pell', title: 'Pell\u2019s Paper Fleet',
+    offer: 'Three paper boats escaped down the river. Fish them out before the sea reads my wishes.',
+    item: { x: 3400, y: 2620, label: 'Paper Boat', count: 3, spread: 340 }, reward: 18,
+    done: 'Every wish accounted for. The river keeps its secrets another year.' },
+  { id: 'harvest', giver: 'nunuk', title: 'Bitter Harvest',
+    offer: 'Frost-herbs grow on the white slope. Three bundles will keep the cairn lamps fed.',
+    item: { x: 1050, y: 820, label: 'Frost-Herb', count: 3, spread: 300 }, reward: 18,
+    done: 'Bitter, bright, and enough. The long night will not find us dark.' },
+  { id: 'constellation', giver: 'idra', title: 'The Ninth Constellation',
+    offer: 'My star-chart fell on the coast road. Bring it back and I will teach you the ninth road.',
+    item: { x: 3950, y: 3050, label: 'Star-Chart' }, reward: 20,
+    done: 'There — nine roads, nine stars. You sail by both now, wayfarer.' },
+];
+
+// Nyxmaw, the Star-Eater: the alpha behind every stolen star-shard. It
+// dens in the ashfield and hunts whoever carries light after dark.
+export const BOSS = {
+  name: 'Nyxmaw, the Star-Eater', title: 'Alpha of the Gloam Pack',
+  den: { x: 4250, y: 2280 }, hp: 12, reward: 30,
+  intro: 'Nyxmaw, the Star-Eater, has your scent',
+  victory: 'Nyxmaw falls — the stolen stars rain home (+30 star-shards, +1 heart)',
+};
+
+// 27 Lost Atlas Pages, three hidden in each biome. Every six pages
+// mend a heart; the full set is the cartographer's true atlas.
+export const ATLAS_PAGES = [
+  [700, 2400], [1150, 2750], [2050, 2550],           // meadow
+  [1350, 1250], [1750, 1650], [2300, 1050],          // pine forest
+  [520, 720], [980, 420], [1620, 520],               // snowpeak
+  [4150, 520], [4520, 850], [3750, 620],             // desert
+  [3250, 1080], [3650, 1420], [4050, 1180],          // canyon
+  [4480, 1720], [4820, 2050], [4380, 2050],          // volcano
+  [4050, 2320], [4450, 2380], [4180, 1980],          // ashfield
+  [2350, 3120], [2750, 3420], [1950, 3220],          // bog
+  [4250, 2820], [4650, 3150], [4050, 2980],          // coast
+].map(([x, y], i) => ({ x, y, id: i }));
+
+// Blade tiers earned by relighting shrines: longer reach, brighter steel.
+export const BLADE_TIERS = [
+  { shrines: 0, name: 'Road Blade', reach: 118, color: '#dfe6ee' },
+  { shrines: 2, name: 'Lampsteel', reach: 138, color: '#ffe9a8' },
+  { shrines: 5, name: 'Shrinefire Edge', reach: 158, color: '#ffb35c' },
+  { shrines: 8, name: 'Dawnbreaker', reach: 182, color: '#fff3c4' },
 ];
 
 export const TUNING = {
