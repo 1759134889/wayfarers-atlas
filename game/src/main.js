@@ -94,6 +94,24 @@ function banner(text, seconds = 3.6) {
   state.banner = { text, from: elapsed, until: elapsed + seconds };
 }
 
+// First minute, taught in three banners instead of a help wall: goal,
+// then the thread + shards, then the keys. Returning saves skip it.
+const hints = [];
+function beginGame() {
+  state.screen = 'play';
+  banner(QUESTS[state.questIndex]?.objective || 'The nine roads sing', 4);
+  if (state.questIndex === 0 && state.shards === 0 && !shotName) {
+    hints.push(
+      { at: elapsed + 4.4, text: 'Follow the red thread — gold stars are star-shards' },
+      { at: elapsed + 8.6, text: 'E talks & repairs · Space swings · M opens the map' },
+    );
+  }
+}
+function tickHints() {
+  if (!hints.length || state.screen !== 'play' || state.dialog) return;
+  if (elapsed >= hints[0].at) banner(hints.shift().text, 3.8);
+}
+
 function saveGame() {
   if (shotName) return;
   try {
@@ -458,7 +476,7 @@ function handleKeys() {
   for (const key of input.drainPressed()) {
     initAudio();
     if (state.screen === 'title') {
-      if (key === 'enter' || key === ' ') { state.screen = 'play'; banner(QUESTS[state.questIndex]?.objective || 'The nine roads sing', 4); }
+      if (key === 'enter' || key === ' ') beginGame();
       continue;
     }
     if (key === 'm') state.screen = state.screen === 'map' ? 'play' : 'map';
@@ -490,10 +508,7 @@ function handleKeys() {
   }
   if (input.takeClick()) {
     initAudio();
-    if (state.screen === 'title') {
-      state.screen = 'play';
-      banner(QUESTS[state.questIndex]?.objective || 'The nine roads sing', 4);
-    } else if (state.dialog) state.dialog = null;
+    if (state.screen === 'title') beginGame(); else if (state.dialog) state.dialog = null;
     else if (state.screen === 'play') swingSword();
   }
   const wheel = input.takeWheel();
@@ -546,6 +561,7 @@ function updateSparks(dt) {
 function update(dt) {
   elapsed += dt;
   handleKeys();
+  tickHints();
   if (state.screen === 'title') {
     state.timeOfDay = 0.715;
     const t = elapsed * 0.05;

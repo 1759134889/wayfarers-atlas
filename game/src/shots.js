@@ -32,9 +32,9 @@ export function stageShot(state, name) {
     state.player.heading = 0.4; state.player.dir = 1;
     state.player.swing = 0.75;
     state.timeOfDay = 0.815;
-    state.zoom = 0.86;
+    state.zoom = 0.8;
     state.modeLabel = 'Boss fight';
-    state.boss.x = 4620; state.boss.y = 2140;
+    state.boss.x = 4560; state.boss.y = 2180;
     state.boss.dir = -1; state.boss.speed = 268;
     state.boss.awake = true; state.boss.hp = 7; state.boss.phase = 'stalk';
     state.wolves = [

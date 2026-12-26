@@ -294,6 +294,31 @@ export function drawTitle(ctx, view, time) {
   ctx.fillText('9 biomes · 9 shrines · 7 main + 6 side quests · 6 travellers · horse / skiff / glider', view.w / 2, 316);
   ctx.fillStyle = '#fdf6e3'; ctx.font = '17px Georgia, serif';
   ctx.fillText('27 Lost Atlas Pages · blade tiers · day/night + weather · boss: Nyxmaw, the Star-Eater', view.w / 2, 338);
+  // Nine biome dots, meadow to coast: the world's variety in one glance.
+  const biomes = [['Meadow', '#69b455'], ['Pinewood', '#3f7d44'], ['Snowpeak', '#eef4fa'],
+    ['Desert', '#e8c47c'], ['Canyon', '#c97e52'], ['Volcano', '#615257'],
+    ['Ashfield', '#8a7f7a'], ['Bog', '#5d7d4e'], ['Coast', '#eed9a0']];
+  const bw = 104, bx = view.w / 2 - (bw * biomes.length) / 2;
+  biomes.forEach(([name, color], i) => {
+    const cx = bx + bw * i + bw / 2;
+    ctx.beginPath(); ctx.arc(cx, 372, 13, 0, 6.29);
+    ctx.fillStyle = color; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,209,102,0.85)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = 'rgba(253,246,227,0.95)'; ctx.font = '700 14px Georgia, serif';
+    ctx.fillText(name, cx, 404);
+  });
+  // How you cross it, and what hunts you: four cards, no fine print.
+  const cards = [['RIDE', 'Bramble the horse', '#7bc96f'], ['SAIL', 'the Mirror skiff', '#6ec3df'],
+    ['GLIDE', 'wind-wings', '#ffd166'], ['FACE', 'Nyxmaw, Star-Eater', '#ff8fab']];
+  const cw = 228, gap = 14, cx0 = view.w / 2 - (cw * 4 + gap * 3) / 2;
+  cards.forEach(([verb, what, color], i) => {
+    const x = cx0 + i * (cw + gap);
+    panel(ctx, x, 426, cw, 74);
+    ctx.fillStyle = color; ctx.font = '700 24px Georgia, serif';
+    ctx.fillText(verb, x + cw / 2, 460);
+    ctx.fillStyle = '#fdf6e3'; ctx.font = '16px Georgia, serif';
+    ctx.fillText(what, x + cw / 2, 486);
+  });
   const pulse = 0.72 + Math.sin(time * 3.4) * 0.28;
   ctx.save(); ctx.globalAlpha = pulse;
   panel(ctx, view.w / 2 - 250, view.h - 168, 500, 64);
@@ -363,6 +388,13 @@ export function drawAtmosphere(ctx, state, view, time, particles) {
   if (state.golden > 0.03) {
     ctx.fillStyle = `rgba(255,140,60,${state.golden * 0.16})`;
     ctx.fillRect(0, 0, view.w, view.h);
+    // Low sun glow spilling from the top corner at golden hour.
+    const sun = ctx.createRadialGradient(view.w * 0.82, -60, 40, view.w * 0.82, -60, view.h * 0.95);
+    sun.addColorStop(0, `rgba(255,190,90,${state.golden * 0.30})`);
+    sun.addColorStop(1, 'rgba(255,190,90,0)');
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = sun; ctx.fillRect(0, 0, view.w, view.h);
+    ctx.restore();
   }
   if (d > 0.03) {
     ctx.fillStyle = `rgba(14,20,48,${d * 0.52})`;
